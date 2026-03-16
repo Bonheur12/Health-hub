@@ -18,6 +18,7 @@ interface DashboardSidebarProps {
 
 export function DashboardSidebar({ items, title, collapsed, onToggle }: DashboardSidebarProps) {
   const location = useLocation();
+  const currentFullPath = location.pathname + location.search;
 
   return (
     <>
