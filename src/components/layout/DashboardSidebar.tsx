@@ -18,6 +18,7 @@ interface DashboardSidebarProps {
 
 export function DashboardSidebar({ items, title, collapsed, onToggle }: DashboardSidebarProps) {
   const location = useLocation();
+  const currentFullPath = location.pathname + location.search;
 
   return (
     <>
@@ -46,7 +47,7 @@ export function DashboardSidebar({ items, title, collapsed, onToggle }: Dashboar
 
         <nav className="flex-1 space-y-1 p-3">
           {items.map((item) => {
-            const isActive = location.pathname === item.path;
+            const isActive = currentFullPath === item.path || (item.path === location.pathname && !location.search);
             return (
               <Link
                 key={item.path}
