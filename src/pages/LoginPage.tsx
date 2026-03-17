@@ -1,23 +1,52 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Heart, Eye, EyeOff } from "lucide-react";
+import { Heart, Eye, EyeOff, Loader2 } from "lucide-react";
+import { useAuth } from "@/contexts/AuthContext";
+import { toast } from "sonner";
 import authBg from "@/assets/auth-background.jpg";
 
 export default function LoginPage() {
   const [showPass, setShowPass] = useState(false);
-  const [role, setRole] = useState("patient");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
+  const { signIn, role } = useAuth();
+  const navigate = useNavigate();
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!email || !password) {
+      toast.error("Please fill in all fields");
+      return;
+    }
+    setIsLoading(true);
+    const { error } = await signIn(email, password);
+    setIsLoading(false);
+
+    if (error) {
+      toast.error(error);
+      return;
+    }
+
+    toast.success("Signed in successfully!");
+    // Role-based redirect will happen after auth state updates
+    // Small delay to allow role to load
+    setTimeout(() => {
+      // Re-fetch role from context won't work here since it's async
+      // Navigate to a general dashboard, ProtectedRoute will redirect
+      navigate("/patient-dashboard");
+    }, 500);
+  };
 
   return (
     <div className="flex min-h-screen">
-      {/* Left image */}
       <div className="hidden w-1/2 lg:block">
         <img src={authBg} alt="Hospital" className="h-full w-full object-cover" />
       </div>
 
-      {/* Form */}
       <div className="flex flex-1 items-center justify-center bg-background px-4">
         <div className="w-full max-w-md space-y-8">
           <div className="text-center">
@@ -31,35 +60,31 @@ export default function LoginPage() {
             <p className="mt-1 text-muted-foreground">Sign in to your account</p>
           </div>
 
-          <div className="space-y-5">
+          <form onSubmit={handleSubmit} className="space-y-5">
             <div>
               <Label>Email</Label>
-              <Input type="email" placeholder="you@example.com" className="mt-1.5" />
+              <Input
+                type="email"
+                placeholder="you@example.com"
+                className="mt-1.5"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                disabled={isLoading}
+              />
             </div>
             <div>
               <Label>Password</Label>
               <div className="relative mt-1.5">
-                <Input type={showPass ? "text" : "password"} placeholder="••••••••" />
+                <Input
+                  type={showPass ? "text" : "password"}
+                  placeholder="••••••••"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  disabled={isLoading}
+                />
                 <button type="button" onClick={() => setShowPass(!showPass)} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground">
                   {showPass ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
-              </div>
-            </div>
-
-            <div>
-              <Label>Role</Label>
-              <div className="mt-1.5 flex gap-2">
-                {["patient", "doctor", "admin"].map((r) => (
-                  <button
-                    key={r}
-                    onClick={() => setRole(r)}
-                    className={`flex-1 rounded-lg border px-3 py-2 text-sm font-medium capitalize transition-brand ${
-                      role === r ? "border-primary bg-primary/10 text-primary" : "border-border bg-card text-muted-foreground hover:bg-secondary"
-                    }`}
-                  >
-                    {r}
-                  </button>
-                ))}
               </div>
             </div>
 
@@ -70,15 +95,15 @@ export default function LoginPage() {
               <a href="#" className="font-medium text-primary hover:underline">Forgot password?</a>
             </div>
 
-            <Link to={role === "doctor" ? "/doctor-dashboard" : role === "admin" ? "/admin-dashboard" : "/patient-dashboard"}>
-              <Button className="w-full" size="lg">Sign In</Button>
-            </Link>
+            <Button className="w-full" size="lg" type="submit" disabled={isLoading}>
+              {isLoading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Signing in...</> : "Sign In"}
+            </Button>
 
             <p className="text-center text-sm text-muted-foreground">
               Don't have an account?{" "}
               <Link to="/register" className="font-medium text-primary hover:underline">Sign up</Link>
             </p>
-          </div>
+          </form>
         </div>
       </div>
     </div>
