@@ -1,20 +1,41 @@
 import { useState } from "react";
 import { Navbar } from "@/components/layout/Navbar";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { doctors } from "@/data/mockData";
-import { CalendarDays, Clock, CheckCircle } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { useDoctors } from "@/hooks/useDoctors";
+import { useAppointments } from "@/hooks/useAppointments";
+import { CalendarDays, Clock, CheckCircle, Loader2 } from "lucide-react";
+import { toast } from "sonner";
+
+const timeSlots = ["9:00 AM", "10:00 AM", "11:00 AM", "1:00 PM", "2:00 PM", "3:00 PM", "4:00 PM"];
 
 export default function BookAppointmentPage() {
+  const { data: doctors = [], isLoading: loadingDoctors } = useDoctors();
+  const { createAppointment } = useAppointments();
   const [selectedDoctor, setSelectedDoctor] = useState("");
   const [selectedDate, setSelectedDate] = useState("");
   const [selectedTime, setSelectedTime] = useState("");
   const [reason, setReason] = useState("");
   const [booked, setBooked] = useState(false);
 
-  const doctor = doctors.find((d) => d.id === selectedDoctor);
+  const doctor = doctors.find((d) => d.user_id === selectedDoctor);
+
+  const handleBook = async () => {
+    try {
+      await createAppointment.mutateAsync({
+        doctor_id: selectedDoctor,
+        date: selectedDate,
+        time: selectedTime,
+        reason,
+      });
+      setBooked(true);
+      toast.success("Appointment booked successfully!");
+    } catch (err: any) {
+      toast.error(err.message || "Failed to book appointment");
+    }
+  };
 
   if (booked) {
     return (
@@ -27,9 +48,11 @@ export default function BookAppointmentPage() {
             </div>
             <h2 className="text-2xl font-bold text-foreground">Appointment Booked!</h2>
             <p className="mt-2 text-muted-foreground">
-              Your appointment with {doctor?.name} on {selectedDate} at {selectedTime} has been confirmed.
+              Your appointment with {doctor?.full_name} on {selectedDate} at {selectedTime} has been submitted.
             </p>
-            <Button className="mt-6" onClick={() => setBooked(false)}>Book Another</Button>
+            <Button className="mt-6" onClick={() => { setBooked(false); setSelectedDoctor(""); setSelectedDate(""); setSelectedTime(""); setReason(""); }}>
+              Book Another
+            </Button>
           </div>
         </div>
       </div>
@@ -44,40 +67,47 @@ export default function BookAppointmentPage() {
         <p className="mt-1 text-muted-foreground">Schedule a visit with one of our doctors.</p>
 
         <div className="mt-8 space-y-6">
-          {/* Doctor selection */}
           <div>
             <Label>Select Doctor</Label>
-            <div className="mt-2 grid gap-3 sm:grid-cols-2">
-              {doctors.map((d) => (
-                <button
-                  key={d.id}
-                  onClick={() => { setSelectedDoctor(d.id); setSelectedTime(""); }}
-                  className={`flex items-center gap-3 rounded-xl border p-3 text-left transition-brand ${
-                    selectedDoctor === d.id ? "border-primary bg-primary/5 shadow-soft" : "border-border bg-card hover:bg-secondary"
-                  }`}
-                >
-                  <img src={d.image} alt={d.name} className="h-12 w-12 rounded-lg object-cover" />
-                  <div>
-                    <p className="font-medium text-foreground">{d.name}</p>
-                    <p className="text-xs text-muted-foreground">{d.specialization}</p>
-                  </div>
-                </button>
-              ))}
-            </div>
+            {loadingDoctors ? (
+              <div className="mt-2 flex items-center gap-2 text-muted-foreground">
+                <Loader2 className="h-4 w-4 animate-spin" /> Loading doctors...
+              </div>
+            ) : doctors.length === 0 ? (
+              <p className="mt-2 text-muted-foreground">No doctors available yet.</p>
+            ) : (
+              <div className="mt-2 grid gap-3 sm:grid-cols-2">
+                {doctors.map((d) => (
+                  <button
+                    key={d.user_id}
+                    onClick={() => { setSelectedDoctor(d.user_id); setSelectedTime(""); }}
+                    className={`flex items-center gap-3 rounded-xl border p-3 text-left transition-brand ${
+                      selectedDoctor === d.user_id ? "border-primary bg-primary/5 shadow-soft" : "border-border bg-card hover:bg-secondary"
+                    }`}
+                  >
+                    <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-primary/10 text-sm font-bold text-primary">
+                      {d.full_name.split(" ").map(n => n[0]).join("").slice(0, 2)}
+                    </div>
+                    <div>
+                      <p className="font-medium text-foreground">{d.full_name}</p>
+                      <p className="text-xs text-muted-foreground">{d.specialization || "General"}</p>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
-          {/* Date */}
           <div>
             <Label className="flex items-center gap-2"><CalendarDays className="h-4 w-4" /> Select Date</Label>
             <Input type="date" value={selectedDate} onChange={(e) => setSelectedDate(e.target.value)} className="mt-1.5 max-w-xs" />
           </div>
 
-          {/* Time slots */}
-          {doctor && (
+          {selectedDoctor && (
             <div>
               <Label className="flex items-center gap-2"><Clock className="h-4 w-4" /> Available Time Slots</Label>
               <div className="mt-2 flex flex-wrap gap-2">
-                {doctor.available.map((t) => (
+                {timeSlots.map((t) => (
                   <button
                     key={t}
                     onClick={() => setSelectedTime(t)}
@@ -92,7 +122,6 @@ export default function BookAppointmentPage() {
             </div>
           )}
 
-          {/* Reason */}
           <div>
             <Label>Reason for Visit</Label>
             <Textarea placeholder="Briefly describe your symptoms or reason…" value={reason} onChange={(e) => setReason(e.target.value)} className="mt-1.5" rows={3} />
@@ -101,10 +130,10 @@ export default function BookAppointmentPage() {
           <Button
             size="lg"
             className="w-full sm:w-auto"
-            disabled={!selectedDoctor || !selectedDate || !selectedTime}
-            onClick={() => setBooked(true)}
+            disabled={!selectedDoctor || !selectedDate || !selectedTime || createAppointment.isPending}
+            onClick={handleBook}
           >
-            Confirm Appointment
+            {createAppointment.isPending ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Booking...</> : "Confirm Appointment"}
           </Button>
         </div>
       </div>
